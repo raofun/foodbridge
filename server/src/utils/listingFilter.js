@@ -1,4 +1,7 @@
 import User from '../models/User.js';
+import { parseCoords, parseRadiusKm } from './geo.js';
+
+const EARTH_RADIUS_KM = 6371;
 
 const AREA_ALIASES = {
     dhanmondi: ['dhanmondi', 'kalabagan', 'lalmatia', 'sobhanbagh', 'zigatola', 'jigatola'],
@@ -24,6 +27,9 @@ export async function buildFeedFilter(queryParams = {}) {
         category,
         availability = 'all',
         pickupTime,
+        lat,
+        lng,
+        radiusKm,
     } = queryParams;
 
     const filter = {};
@@ -61,6 +67,15 @@ export async function buildFeedFilter(queryParams = {}) {
         const aliases = AREA_ALIASES[areaKey] || [areaKey];
         const regexStr = aliases.map(a => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
         filter.pickupLocation = { $regex: regexStr, $options: 'i' };
+    }
+
+    // "Near me": only listings pinned within radiusKm of the user's GPS position.
+    const origin = parseCoords(lat, lng);
+    const radius = parseRadiusKm(radiusKm);
+    if (origin && radius) {
+        filter.pickupCoords = {
+            $geoWithin: { $centerSphere: [[origin.lng, origin.lat], radius / EARTH_RADIUS_KM] },
+        };
     }
 
     if (pickupTime && pickupTime !== 'all') {

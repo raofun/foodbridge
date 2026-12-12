@@ -1,0 +1,216 @@
+/* Shared Leaflet theming for FoodBridge maps (dark UI, orange + mint accents) */
+.fb-map {
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--fb-card-border, rgba(255, 255, 255, 0.1));
+  background: #0b0f15;
+  isolation: isolate; /* keep Leaflet panes under app modals */
+}
+
+.fb-map .leaflet-container {
+  width: 100%;
+  height: 100%;
+  background: #0b0f15;
+  font-family: inherit;
+}
+
+/* Dark-mode the free OSM tiles to match the FoodBridge UI */
+.fb-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.88) saturate(0.6);
+}
+
+.fb-map .leaflet-control-attribution {
+  background: rgba(8, 11, 16, 0.75);
+  color: #64748b;
+  font-size: 10px;
+}
+.fb-map .leaflet-control-attribution a { color: #94a3b8; }
+
+.fb-map .leaflet-bar a {
+  background: rgba(15, 20, 28, 0.92);
+  color: #e2e8f0;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.fb-map .leaflet-bar a:hover { background: rgba(30, 38, 50, 0.95); }
+
+.fb-map .leaflet-popup-content-wrapper,
+.fb-map .leaflet-popup-tip {
+  background: rgba(15, 20, 28, 0.97);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+.fb-map .leaflet-popup-content { margin: 12px 14px; font-size: 13px; line-height: 1.45; }
+.fb-map .leaflet-popup-close-button { color: #94a3b8 !important; }
+
+/* Teardrop pin */
+.fb-map-pin-wrap { background: none; border: none; }
+.fb-map-pin {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: 1px;
+  background: var(--pin, #ff5e1a);
+  border: 2px solid #0b0f15;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.fb-map-pin-core {
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: #0b0f15;
+}
+.fb-map-pin.is-muted { filter: grayscale(0.9) brightness(0.65); }
+
+/* Live position dot */
+.fb-map-dot-wrap { background: none; border: none; }
+.fb-map-dot {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 3px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+.fb-map-dot--user { background: #3b82f6; }
+.fb-map-dot--traveller { background: #2dd4bf; }
+.fb-map-dot--offline { background: #64748b; }
+.fb-map-dot-pulse {
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  opacity: 0;
+  animation: fb-map-pulse 1.8s ease-out infinite;
+}
+.fb-map-dot--user .fb-map-dot-pulse { color: #3b82f6; }
+.fb-map-dot--traveller .fb-map-dot-pulse { color: #2dd4bf; }
+.fb-map-dot--offline .fb-map-dot-pulse { display: none; }
+
+@keyframes fb-map-pulse {
+  0% { transform: scale(0.5); opacity: 0.9; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-map-dot-pulse { animation: none; }
+}
+
+/* Small buttons used by map toolbars */
+.fb-map-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.fb-map-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.fb-map-btn:disabled { opacity: 0.55; }
+.fb-map-btn.is-primary {
+  background: linear-gradient(135deg, #ff7836, #e04400);
+  border-color: transparent;
+  color: #ffffff;
+}
+.fb-map-btn.is-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.fb-map-btn.is-live {
+  background: rgba(45, 212, 191, 0.14);
+  border-color: rgba(45, 212, 191, 0.55);
+  color: #5eead4;
+}
+.fb-map-btn:focus-visible { outline: 2px solid #ff7836; outline-offset: 2px; }
+
+.fb-map-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fb-text-sub, #94a3b8);
+  line-height: 1.5;
+}
+.fb-map-note.is-error { color: var(--fb-error-text, #fca5a5); }
+.fb-map-note.is-ok { color: #5eead4; }
+
+.fb-map-fallback {
+  display: grid;
+  place-items: center;
+  color: var(--fb-text-sub, #94a3b8);
+  font-size: 13px;
+}
+
+.fb-map-btn .spinning { animation: fb-map-spin 0.9s linear infinite; }
+@keyframes fb-map-spin { to { transform: rotate(360deg); } }
+
+/* Location picker (pickup schedule page) */
+.fb-location-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.fb-location-picker-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fb-location-picker-map { height: 260px; cursor: crosshair; }
+.fb-location-picker-map .leaflet-marker-icon { cursor: grab; }
+
+/* Feed map (home page) */
+.fb-food-map { height: clamp(380px, 62vh, 620px); }
+.fb-food-map-popup { display: flex; flex-direction: column; gap: 6px; min-width: 190px; }
+.fb-food-map-popup strong { font-size: 14px; color: #ffffff; }
+.fb-food-map-popup .meta { color: #94a3b8; font-size: 12px; }
+.fb-food-map-popup .dist { color: #5eead4; font-weight: 600; font-size: 12px; }
+.fb-food-map-popup .actions { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.fb-food-map-footnote { margin-top: 10px; }
+
+/* Live tracking map (pickup pass + donor station) */
+.fb-live-tracker { display: flex; flex-direction: column; gap: 12px; }
+.fb-live-tracker-map { height: 300px; }
+.fb-live-tracker-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fb-live-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 12.5px;
+}
+.fb-live-stat strong { color: #ffffff; }
+.fb-live-stat.is-live { border-color: rgba(45, 212, 191, 0.45); color: #5eead4; }
+.fb-live-stat .live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.fb-live-stat.is-live .live-dot { animation: fb-map-blink 1.4s ease-in-out infinite; }
+@keyframes fb-map-blink { 50% { opacity: 0.25; } }
+
+/* Leaflet colours every link blue; keep our map buttons on-brand */
+.fb-map a.fb-map-btn,
+.fb-map a.fb-map-btn:hover { color: #e2e8f0; }
+.fb-map a.fb-map-btn.is-primary { color: #ffffff; }

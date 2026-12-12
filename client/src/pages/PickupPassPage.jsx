@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   Sparkles,
@@ -22,14 +22,21 @@ import {
   Building2,
   HeartHandshake,
   Eye,
+  Navigation,
 } from 'lucide-react';
 import { apiRequest } from '../services/api.js';
 import QRCodeDisplay from '../components/QRCodeDisplay.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { directionsUrl } from '../utils/geo.js';
 import './PickupPassPage.css';
+
+// Map + Socket.IO code is only downloaded for reservations that can be tracked.
+const LiveTrackingMap = lazy(() => import('../components/LiveTrackingMap.jsx'));
 
 export default function PickupPassPage() {
   const { claimId, id } = useParams();
   const activeClaimId = claimId || id;
+  const { session } = useAuth();
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -106,7 +113,7 @@ export default function PickupPassPage() {
   const receiver = data?.receiver;
   const listing = data?.listing;
 
-  // Ensure QR code always points to the active frontend origin (safeguards against placeholder domains like your-foodbridge-name)
+  // Ensure QR code always points to the active frontend origin 
   const qrUrl = useMemo(() => {
     const rawCode = claim?.verificationCode || data?.claim?.verificationCode;
     const listingId = listing?._id || data?.listing?._id;
@@ -145,10 +152,11 @@ export default function PickupPassPage() {
     return 'Schedule confirmed with donor';
   }, [listing]);
 
-  const mapsUrl = useMemo(() => {
-    if (!listing?.pickupLocation) return null;
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(listing.pickupLocation)}`;
-  }, [listing?.pickupLocation]);
+  // Exact pin when the donor set one (free Google Maps link, no API key), else a text search.
+  const mapsUrl = useMemo(
+    () => directionsUrl(data?.pickupCoords, listing?.pickupLocation || ''),
+    [data?.pickupCoords, listing?.pickupLocation],
+  );
 
   const getInitials = (name) => {
     if (!name || typeof name !== 'string') return 'FB';
@@ -197,6 +205,12 @@ export default function PickupPassPage() {
   const code = claim?.verificationCode || '';
 
   const recipientName = claim?.recipientName || receiver?.name || 'Community Member';
+  const currentUserId = String(session?.user?.id || session?.user?._id || '');
+  const trackingMode = currentUserId && currentUserId === String(receiver?._id || '')
+    ? 'receiver'
+    : currentUserId && currentUserId === String(listing?.donor?._id || listing?.donor || '')
+      ? 'donor'
+      : null;
   const donorName = listing?.donor?.name || 'Verified FoodBridge Donor';
 
   return (
@@ -477,7 +491,7 @@ export default function PickupPassPage() {
                       className="profile-map-btn"
                     >
                       <ExternalLink size={12} />
-                      <span>Open in Google Maps</span>
+                      <span>{data?.pickupCoords ? 'Directions to pinned spot' : 'Open in Google Maps'}</span>
                     </a>
                   )}
 
@@ -522,6 +536,25 @@ export default function PickupPassPage() {
             <span className="pass-security-text">🔒 HMAC-SHA256 Encrypted Verification</span>
           </div>
         </div>
+
+        {/* Live pickup map (free OSM map + Socket.IO GPS sharing) */}
+        {isReserved && trackingMode && (
+          <section className="fb-pass-card fb-pass-live-card" aria-labelledby="pass-live-title">
+            <div className="fb-pass-live-head">
+              <Navigation size={15} />
+              <h2 id="pass-live-title">{trackingMode === 'receiver' ? 'Live Pickup Map' : `Track ${recipientName}`}</h2>
+            </div>
+            <Suspense fallback={<p className="fb-pass-live-loading">Loading map…</p>}>
+              <LiveTrackingMap
+                claimId={claim._id}
+                pickupCoords={data?.pickupCoords}
+                pickupLabel={listing?.pickupLocation || ''}
+                mode={trackingMode}
+                travellerName={recipientName}
+              />
+            </Suspense>
+          </section>
+        )}
 
         {/* Bottom Actions */}
         <div className="fb-pass-footer-actions">

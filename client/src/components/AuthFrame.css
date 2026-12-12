@@ -612,6 +612,53 @@
     color: var(--fb-text-sub);
 }
 
+.password-rule-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 12px;
+    margin: 0;
+    padding: 2px 2px 0 2px;
+    list-style: none;
+    font-size: 10.5px;
+    color: var(--fb-text-dim);
+}
+
+.password-rule-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: color 0.2s ease;
+}
+
+.password-rule-item.met {
+    color: var(--fb-mint-spark);
+}
+
+.auth-terms-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--fb-text-sub);
+    cursor: pointer;
+    user-select: none;
+}
+
+.auth-terms-check input {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    margin: 1px 0 0 0;
+    accent-color: var(--fb-orange-vivid);
+    cursor: pointer;
+}
+
+.auth-terms-check strong {
+    color: var(--fb-text-pure);
+    font-weight: 600;
+}
+
 
 .auth-dark-alert {
     display: flex;

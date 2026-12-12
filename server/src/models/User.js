@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema({
   googleId: { type: String, sparse: true, unique: true },
   role: { type: String, enum: ['member', 'donor', 'receiver', 'volunteer', 'community', 'admin'], default: 'member' },
   status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+  termsAcceptedAt: { type: Date },
 }, { timestamps: true });
 
 export default mongoose.model('User', userSchema);

@@ -10,6 +10,11 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            // Map + live-tracking libraries: let the bundler keep them with the lazily
+            // loaded map components, so they download only when a map is opened.
+            if (/leaflet|socket\.io|engine\.io|component-emitter/.test(id)) {
+              return undefined;
+            }
             if (id.includes('lucide-react')) {
               return 'vendor-icons';
             }

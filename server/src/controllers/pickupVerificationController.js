@@ -7,8 +7,9 @@ import {
   sanitizeCode,
   isValidCodeFormat,
 } from '../utils/verificationCode.js';
+import { fromGeoPoint } from '../utils/geo.js';
+import { endTracking } from '../realtime/socket.js';
 
-// Verify pickup collection for a specific listing using 6-character code
 export async function verifyPickupByListing(req, res, next) {
   try {
     if (!req.user) {
@@ -75,8 +76,9 @@ export async function verifyPickupByListing(req, res, next) {
     claim.verificationHash = null;
     claim.verificationCode = null;
     await claim.save();
+    endTracking(claim._id, 'collected');
 
-    // Check if entire listing is now completely collected
+  
     const allListingClaims = await Claim.find({
       listing: listing._id,
       status: { $ne: 'cancelled' },
@@ -91,7 +93,7 @@ export async function verifyPickupByListing(req, res, next) {
       .reduce((sum, c) => sum + (Number(c.quantity) || 0), 0);
 
     let listingCompleted = false;
-    // If all available portions are collected or no pending reservations left and fully claimed
+    // check full given or remain still
     if (totalCollected >= listing.quantity || (totalReserved === 0 && listing.claimedQuantity >= listing.quantity)) {
       listing.status = 'completed';
       listing.completedAt = new Date();
@@ -261,6 +263,7 @@ export async function verifyPickupDirect(req, res, next) {
     claim.verificationHash = null;
     claim.verificationCode = null;
     await claim.save();
+    endTracking(claim._id, 'collected');
 
     // Check if listing is completed
     const allListingClaims = await Claim.find({
@@ -396,6 +399,7 @@ export async function getListingVerificationData(req, res, next) {
         totalCollected,
         totalReserved,
         pickupLocation: listing.pickupLocation,
+        pickupCoords: fromGeoPoint(listing.pickupCoords),
         pickupOpensAt: listing.pickupOpensAt,
         pickupClosesAt: listing.pickupClosesAt,
         pickupDeadline: listing.pickupDeadline,
@@ -421,7 +425,7 @@ export async function getClaimPickupPass(req, res, next) {
     const claim = await Claim.findById(claimId)
       .populate({
         path: 'listing',
-        select: 'foodName description photoUrl pickupLocation pickupOpensAt pickupClosesAt pickupDeadline category foodCondition storageDetails safetyNotes status quantity portionUnit donor',
+        select: 'foodName description photoUrl pickupLocation pickupCoords pickupOpensAt pickupClosesAt pickupDeadline category foodCondition storageDetails safetyNotes status quantity portionUnit donor',
         populate: { path: 'donor', select: 'name email role' },
       })
       .populate('receiver', 'name email role');
@@ -492,6 +496,7 @@ export async function getClaimPickupPass(req, res, next) {
           }
         : null,
       listing: claim.listing,
+      pickupCoords: fromGeoPoint(claim.listing?.pickupCoords),
       qrUrl,
     });
   } catch (error) {

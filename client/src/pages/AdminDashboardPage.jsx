@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/api.js';
+import { PASSWORD_MIN_LENGTH, validatePassword } from '../utils/passwordPolicy.js';
 import './AdminDashboardPage.css';
 
 export default function AdminDashboardPage() {
@@ -120,8 +121,9 @@ export default function AdminDashboardPage() {
       setAdminFormError('Please fill in all fields.');
       return;
     }
-    if (newAdminPassword.length < 8) {
-      setAdminFormError('Password must be at least 8 characters long.');
+    const passwordError = validatePassword(newAdminPassword);
+    if (passwordError) {
+      setAdminFormError(passwordError);
       return;
     }
 
@@ -736,14 +738,14 @@ export default function AdminDashboardPage() {
                 <input
                   id="adminPassword"
                   type="password"
-                  placeholder="At least 8 characters"
+                  placeholder={`At least ${PASSWORD_MIN_LENGTH} characters`}
                   value={newAdminPassword}
                   onChange={(e) => setNewAdminPassword(e.target.value)}
                   required
-                  minLength={8}
+                  minLength={PASSWORD_MIN_LENGTH}
                 />
                 <span className="field-hint">
-                  <Lock size={12} /> The new admin can sign in immediately with these credentials.
+                  <Lock size={12} /> 12+ characters with upper and lowercase letters, a number, and a symbol. The new admin can sign in immediately with these credentials.
                 </span>
               </div>
 

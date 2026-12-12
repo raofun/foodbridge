@@ -29,6 +29,7 @@
 - [Functional Requirements Matrix (FR01 – FR10 + Admin)](#functional-requirements-matrix)
 - [Codebase Organization & Colocation Standard](#codebase-organization--colocation-standard)
 - [Frontend Routes](#frontend-routes)
+- [Real-Time Map & GPS Tracking](#real-time-map--gps-tracking)
 - [Master REST API Reference](#master-rest-api-reference)
 - [Getting Started (Local Development)](#getting-started-local-development)
 - [Production Deployment & Environment Variables](#production-deployment--environment-variables)
@@ -285,6 +286,25 @@ foodbridge-app/
 
 ---
 
+## Real-Time Map & GPS Tracking
+
+Built entirely with free tools, no API keys: **Leaflet + OpenStreetMap** tiles, OSM **Nominatim** address search, the browser **Geolocation API**, MongoDB **GeoJSON/`2dsphere`** queries and **Socket.IO** on the existing Express server.
+
+- **Donors** pin the exact pickup spot on the Pickup Schedule page (tap, drag, "Use my location" or "Find address on map"). The pin is optional.
+- **Receivers** switch the feed to **Map** view, press **Near me** to sort food by distance, and get one-tap directions.
+- **Live tracking:** on the pickup pass the receiver can **Share my live location**; the donor presses **Track live** on a pending pickup and watches them arrive. Sharing is opt-in, visible only to that listing's donor, never stored in the database, and ends automatically when the pickup code is verified.
+
+Full write-up (architecture, privacy, free-tier limits): [`docs/real-time-map-gps.md`](docs/real-time-map-gps.md). No new environment variables are needed: Socket.IO uses the same API URL and `CLIENT_ORIGIN` CORS rules.
+
+| Socket.IO event | Direction | Purpose |
+| :--- | :--- | :--- |
+| `tracking:join` | client → server | Join a reservation's room (receiver or listing donor only) |
+| `location:update` | receiver → server → donor | Live GPS position (validated, throttled, latest only) |
+| `tracking:stop` / `tracking:stopped` | receiver → server → donor | Receiver stopped sharing |
+| `tracking:ended` | server → both | Pickup verified, tracking closed |
+
+---
+
 ## Master REST API Reference
 
 All protected endpoints require an `Authorization: Bearer <token>` header.
@@ -301,7 +321,7 @@ All protected endpoints require an `Authorization: Bearer <token>` header.
 ### Food Listings (`/api/listings`)
 | Method | Endpoint | Access | Description |
 | :---: | :--- | :---: | :--- |
-| `GET` | `/api/listings/feed` | Public | Public surplus food feed with category & area filtering. |
+| `GET` | `/api/listings/feed` | Public | Public surplus food feed with category & area filtering. Optional `lat`, `lng`, `radiusKm`, `sort=nearest` for "near me"; each listing returns `coords` and `distanceKm`. |
 | `GET` | `/api/listings/mine` | Donor | Retrieve all listings created by the authenticated donor. |
 | `POST` | `/api/listings` | Donor | Create new food listing draft. |
 | `GET` | `/api/listings/:id` | Authenticated | Retrieve listing details and schedule data. |
@@ -309,7 +329,7 @@ All protected endpoints require an `Authorization: Bearer <token>` header.
 | `DELETE` | `/api/listings/:id` | Donor (Owner) | Delete a food listing. |
 | `GET` | `/api/listings/:id/information` | Public | Get Food Safety & Quality Passport details. |
 | `PATCH` | `/api/listings/:id/information` | Donor (Owner) | Save food condition, storage details, and safety notes. |
-| `PATCH` | `/api/listings/:id/pickup` | Donor (Owner) | Save collection window, location, and publish as `available`. |
+| `PATCH` | `/api/listings/:id/pickup` | Donor (Owner) | Save collection window, location (optional map pin `pickupLat`/`pickupLng`), and publish as `available`. |
 
 ### Claims & Reservations (`/api/claims`)
 | Method | Endpoint | Access | Description |

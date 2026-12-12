@@ -1,5 +1,6 @@
 import Listing from '../models/Listing.js';
 import { buildFeedFilter } from '../utils/listingFilter.js';
+import { parseCoords, fromGeoPoint, haversineKm } from '../utils/geo.js';
 
 const VALID_CATEGORIES = ['meals', 'bakery', 'produce', 'fruits', 'dairy', 'packaged', 'beverages', 'other'];
 
@@ -54,13 +55,15 @@ export async function getPublicFeed(req, res, next) {
     try {
         const filter = await buildFeedFilter(req.query);
         const now = new Date();
+        const origin = parseCoords(req.query.lat, req.query.lng);
+        const sortNearest = Boolean(origin && req.query.sort === 'nearest');
 
         // Fetch feed listings and global totals concurrently in parallel using indexed countDocuments
         const [listings, totalCount, activeCount] = await Promise.all([
             Listing.find(filter)
-                .select('foodName description photoUrl quantity portionUnit category foodCondition pickupLocation pickupDeadline pickupClosesAt status createdAt donor claimedQuantity')
+                .select('foodName description photoUrl quantity portionUnit category foodCondition pickupLocation pickupCoords pickupDeadline pickupClosesAt status createdAt donor claimedQuantity')
                 .sort({ createdAt: -1 })
-                .limit(60)
+                .limit(sortNearest ? 200 : 60)
                 .populate('donor', 'name role')
                 .lean(),
             Listing.countDocuments({ status: { $in: ['available', 'closed'] } }),
@@ -80,6 +83,8 @@ export async function getPublicFeed(req, res, next) {
             const status = (item.status === 'closed' || isDeadlinePassed) ? 'closed' : item.status;
             const claimedQuantity = item.claimedQuantity || 0;
             const remainingQuantity = Math.max(0, item.quantity - claimedQuantity);
+            const coords = fromGeoPoint(item.pickupCoords);
+            const distanceKm = origin && coords ? Math.round(haversineKm(origin, coords) * 100) / 100 : null;
 
             return {
                 _id: item._id,
@@ -93,6 +98,8 @@ export async function getPublicFeed(req, res, next) {
                 category: item.category || 'meals',
                 foodCondition: item.foodCondition,
                 pickupLocation: item.pickupLocation,
+                coords,
+                distanceKm,
                 pickupDeadline: deadline,
                 status,
                 createdAt: item.createdAt,
@@ -109,6 +116,12 @@ export async function getPublicFeed(req, res, next) {
             const bExpired = b.status === 'closed';
             if (aExpired && !bExpired) return 1;
             if (!aExpired && bExpired) return -1;
+
+            if (sortNearest) {
+                const aDist = a.distanceKm ?? Infinity;
+                const bDist = b.distanceKm ?? Infinity;
+                if (aDist !== bDist) return aDist - bDist;
+            }
 
             const aDeadline = new Date(a.pickupDeadline || a.pickupClosesAt || 0).getTime() || Infinity;
             const bDeadline = new Date(b.pickupDeadline || b.pickupClosesAt || 0).getTime() || Infinity;

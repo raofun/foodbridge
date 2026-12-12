@@ -17,8 +17,12 @@ import {
 } from 'lucide-react';
 import AuthDivider from '../components/AuthDivider.jsx';
 import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
+import PasswordRuleChecklist from '../components/PasswordRuleChecklist.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/api.js';
+import { PASSWORD_MIN_LENGTH, validatePassword } from '../utils/passwordPolicy.js';
+
+const TERMS_REQUIRED_MESSAGE = 'Please accept the Terms of Service and Privacy Policy to create an account.';
 
 const ROLES = [
   {
@@ -53,6 +57,7 @@ export default function RegisterPage() {
     email: '',
     password: '',
     confirmPassword: '',
+    acceptTerms: false,
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -63,20 +68,17 @@ export default function RegisterPage() {
     return ROLES.find((r) => r.id === role) || ROLES[0];
   }, [role]);
 
-  const passwordStats = useMemo(() => {
-    const hasLength = form.password.length >= 8;
-    const hasAlphaNum = /[a-zA-Z]/.test(form.password) && /[0-9]/.test(form.password);
-    const matches = form.password.length > 0 && form.password === form.confirmPassword;
-    return { hasLength, hasAlphaNum, matches };
-  }, [form.password, form.confirmPassword]);
-
   const finishGoogleSignIn = useCallback(async (credential) => {
+    if (!form.acceptTerms) {
+      setError(TERMS_REQUIRED_MESSAGE);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
       const result = await apiRequest('/auth/google', {
         method: 'POST',
-        body: JSON.stringify({ credential, role }),
+        body: JSON.stringify({ credential, role, acceptTerms: true }),
       });
       signIn(result);
       navigate(returnTo, { replace: true });
@@ -84,17 +86,22 @@ export default function RegisterPage() {
       setError(requestError.message);
       setBusy(false);
     }
-  }, [navigate, role, signIn, returnTo]);
+  }, [navigate, role, signIn, returnTo, form.acceptTerms]);
 
   async function submit(event) {
     event.preventDefault();
 
-    if (!passwordStats.hasLength) {
-      setError('Password must be at least 8 characters.');
+    const passwordError = validatePassword(form.password);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
     if (form.password !== form.confirmPassword) {
       setError('Passwords do not match.');
+      return;
+    }
+    if (!form.acceptTerms) {
+      setError(TERMS_REQUIRED_MESSAGE);
       return;
     }
 
@@ -109,6 +116,7 @@ export default function RegisterPage() {
           email: form.email.trim(),
           password: form.password,
           role,
+          acceptTerms: true,
         }),
       });
       signIn(result);
@@ -237,9 +245,9 @@ export default function RegisterPage() {
                 required
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
-                minLength={8}
+                minLength={PASSWORD_MIN_LENGTH}
                 className="auth-dark-input"
-                placeholder="Min 8 characters"
+                placeholder={`Min ${PASSWORD_MIN_LENGTH} characters`}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
               />
@@ -265,7 +273,7 @@ export default function RegisterPage() {
                 required
                 type={showConfirmPassword ? 'text' : 'password'}
                 autoComplete="new-password"
-                minLength={8}
+                minLength={PASSWORD_MIN_LENGTH}
                 className="auth-dark-input"
                 placeholder="Re-enter password"
                 value={form.confirmPassword}
@@ -284,17 +292,23 @@ export default function RegisterPage() {
         </div>
 
         {form.password.length > 0 && (
-          <div className="password-subtle-indicator">
-            <div className="password-dots-row">
-              <span className={`password-dot ${passwordStats.hasLength ? 'active' : ''}`} title="8+ chars" />
-              <span className={`password-dot ${passwordStats.hasAlphaNum ? 'active' : ''}`} title="Letters & numbers" />
-              <span className={`password-dot ${passwordStats.matches ? 'active' : ''}`} title="Passwords match" />
-            </div>
-            <span className="password-status-txt">
-              {!passwordStats.hasLength ? '8+ chars needed' : !passwordStats.hasAlphaNum ? 'Add numbers' : passwordStats.matches ? 'Passwords match ✓' : 'Confirm password'}
-            </span>
-          </div>
+          <PasswordRuleChecklist password={form.password} confirmPassword={form.confirmPassword} />
         )}
+
+        <label className="auth-terms-check" htmlFor="reg-terms">
+          <input
+            id="reg-terms"
+            type="checkbox"
+            checked={form.acceptTerms}
+            onChange={(e) => {
+              setForm({ ...form, acceptTerms: e.target.checked });
+              if (e.target.checked && error === TERMS_REQUIRED_MESSAGE) setError('');
+            }}
+          />
+          <span>
+            I agree to the FoodBridge <strong>Terms of Service</strong> and <strong>Privacy Policy</strong>.
+          </span>
+        </label>
 
         <AnimatePresence>
           {error && (
