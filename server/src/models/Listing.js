@@ -14,6 +14,11 @@ const listingSchema = new mongoose.Schema({
   useByAt: { type: Date },
   safetyNotes: { type: String, trim: true, maxlength: 1000 },
   pickupLocation: { type: String, trim: true, maxlength: 300 },
+  // Optional map pin for the pickup spot (GeoJSON Point: [longitude, latitude]).
+  pickupCoords: {
+    type: { type: String, enum: ['Point'] },
+    coordinates: { type: [Number], default: undefined },
+  },
   pickupOpensAt: { type: Date },
   pickupClosesAt: { type: Date },
   pickupDeadline: { type: Date },
@@ -27,5 +32,6 @@ listingSchema.index({ donor: 1, status: 1 });
 listingSchema.index({ status: 1, createdAt: -1 });
 listingSchema.index({ status: 1, pickupDeadline: 1 });
 listingSchema.index({ status: 1, category: 1, createdAt: -1 });
+listingSchema.index({ pickupCoords: '2dsphere' }, { sparse: true });
 
 export default mongoose.model('Listing', listingSchema);

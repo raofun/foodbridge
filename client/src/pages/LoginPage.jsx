@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -15,8 +15,10 @@ import {
 } from 'lucide-react';
 import AuthDivider from '../components/AuthDivider.jsx';
 import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
+import PasswordRuleChecklist from '../components/PasswordRuleChecklist.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/api.js';
+import { PASSWORD_MIN_LENGTH, validatePassword } from '../utils/passwordPolicy.js';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -37,12 +39,6 @@ export default function LoginPage() {
   const [resetError, setResetError] = useState('');
   const [resetSuccess, setResetSuccess] = useState('');
 
-  const resetPasswordStats = useMemo(() => {
-    const hasLength = resetForm.newPassword.length >= 8;
-    const hasAlphaNum = /[a-zA-Z]/.test(resetForm.newPassword) && /[0-9]/.test(resetForm.newPassword);
-    const matches = resetForm.newPassword.length > 0 && resetForm.newPassword === resetForm.confirmPassword;
-    return { hasLength, hasAlphaNum, matches };
-  }, [resetForm.newPassword, resetForm.confirmPassword]);
 
   const finishGoogleSignIn = useCallback(async (credential) => {
     setBusy(true);
@@ -85,8 +81,9 @@ export default function LoginPage() {
   async function handleResetPassword(event) {
     event.preventDefault();
 
-    if (!resetPasswordStats.hasLength) {
-      setResetError('New password must be at least 8 characters.');
+    const passwordError = validatePassword(resetForm.newPassword);
+    if (passwordError) {
+      setResetError(passwordError);
       return;
     }
     if (resetForm.newPassword !== resetForm.confirmPassword) {
@@ -211,7 +208,7 @@ export default function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   className="auth-dark-input"
-                  placeholder="Enter your password"
+                  placeholder={`Enter your password (min ${PASSWORD_MIN_LENGTH} characters)`}
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                 />
@@ -224,6 +221,8 @@ export default function LoginPage() {
                   {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                 </button>
               </div>
+              {/* Hint only: sign-in is not blocked, so accounts created under the old 8-character rule can still log in. */}
+              {form.password.length > 0 && <PasswordRuleChecklist password={form.password} />}
               <div className="auth-forgot-row">
                 <button
                   type="button"
@@ -295,7 +294,7 @@ export default function LoginPage() {
               <span>Direct Account Recovery</span>
             </div>
             <p className="community-perks-text">
-              Enter your registered email address and define your new 8+ character password.
+              Enter your registered email address and choose a new password of 12+ characters with upper and lowercase letters, a number, and a symbol.
             </p>
           </div>
 
@@ -329,9 +328,9 @@ export default function LoginPage() {
                 required
                 type={showResetPassword ? 'text' : 'password'}
                 autoComplete="new-password"
-                minLength={8}
+                minLength={PASSWORD_MIN_LENGTH}
                 className="auth-dark-input"
-                placeholder="At least 8 characters"
+                placeholder={`At least ${PASSWORD_MIN_LENGTH} characters`}
                 value={resetForm.newPassword}
                 onChange={(e) => setResetForm({ ...resetForm, newPassword: e.target.value })}
               />
@@ -357,7 +356,7 @@ export default function LoginPage() {
                 required
                 type={showResetConfirm ? 'text' : 'password'}
                 autoComplete="new-password"
-                minLength={8}
+                minLength={PASSWORD_MIN_LENGTH}
                 className="auth-dark-input"
                 placeholder="Re-type new password"
                 value={resetForm.confirmPassword}
@@ -375,16 +374,7 @@ export default function LoginPage() {
           </div>
 
           {resetForm.newPassword.length > 0 && (
-            <div className="password-subtle-indicator">
-              <div className="password-dots-row">
-                <span className={`password-dot ${resetPasswordStats.hasLength ? 'active' : ''}`} title="8+ chars" />
-                <span className={`password-dot ${resetPasswordStats.hasAlphaNum ? 'active' : ''}`} title="Letters & numbers" />
-                <span className={`password-dot ${resetPasswordStats.matches ? 'active' : ''}`} title="Passwords match" />
-              </div>
-              <span className="password-status-txt">
-                {!resetPasswordStats.hasLength ? '8+ chars needed' : !resetPasswordStats.hasAlphaNum ? 'Add numbers' : resetPasswordStats.matches ? 'Passwords match ✓' : 'Confirm password'}
-              </span>
-            </div>
+            <PasswordRuleChecklist password={resetForm.newPassword} confirmPassword={resetForm.confirmPassword} />
           )}
 
           <AnimatePresence>

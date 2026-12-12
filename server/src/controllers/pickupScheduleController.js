@@ -1,4 +1,5 @@
 import Listing from '../models/Listing.js';
+import { parseCoords, toGeoPoint, fromGeoPoint } from '../utils/geo.js';
 
 function extractLocationString(pickupLocation) {
   if (!pickupLocation) return '';
@@ -38,6 +39,7 @@ export async function getPickupSchedule(req, res, next) {
         status: effectiveStatus,
       },
       pickupLocation: listing.pickupLocation || '',
+      pickupCoords: fromGeoPoint(listing.pickupCoords),
       pickupOpensAt: listing.pickupOpensAt,
       pickupClosesAt: listing.pickupClosesAt,
       pickupDeadline: deadline,
@@ -92,6 +94,22 @@ export async function savePickupSchedule(req, res, next) {
       return res.status(400).json({ message: 'Pickup closing time cannot be in the past. Select a future date and time.' });
     }
 
+    // Optional map pin. Both empty/null clears it; omitted leaves it unchanged.
+    const hasLat = req.body.pickupLat !== undefined;
+    const hasLng = req.body.pickupLng !== undefined;
+    if (hasLat || hasLng) {
+      const isEmpty = (v) => v === null || v === '';
+      if (isEmpty(req.body.pickupLat) && isEmpty(req.body.pickupLng)) {
+        listing.pickupCoords = undefined;
+      } else {
+        const coords = parseCoords(req.body.pickupLat, req.body.pickupLng);
+        if (!coords) {
+          return res.status(400).json({ message: 'Pickup map pin must have a valid latitude and longitude.' });
+        }
+        listing.pickupCoords = toGeoPoint(coords);
+      }
+    }
+
     listing.pickupLocation = locationStr;
     listing.pickupOpensAt = opensDate;
     listing.pickupClosesAt = closesDate;
@@ -101,7 +119,7 @@ export async function savePickupSchedule(req, res, next) {
     await listing.save();
     await listing.populate('donor', 'name role email');
 
-    res.json({ listing });
+    res.json({ listing, pickupCoords: fromGeoPoint(listing.pickupCoords) });
   } catch (error) {
     next(error);
   }

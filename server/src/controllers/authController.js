@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
 import User from '../models/User.js';
+import { validatePassword } from '../utils/passwordPolicy.js';
 
 const allowedRoles = ['member', 'donor', 'receiver', 'volunteer', 'community'];
 
@@ -15,13 +16,15 @@ function createSession(user) {
 
 export async function register(req, res, next) {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role, acceptTerms } = req.body;
     if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({ message: 'Name, email, and password are required.' });
     }
     const assignedRole = role && allowedRoles.includes(role) ? role : 'member';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return res.status(400).json({ message: 'Enter a valid email address.' });
-    if (password.length < 8) return res.status(400).json({ message: 'Password must be at least 8 characters.' });
+    const passwordError = validatePassword(password);
+    if (passwordError) return res.status(400).json({ message: passwordError });
+    if (acceptTerms !== true) return res.status(400).json({ message: 'You must accept the Terms of Service to create an account.' });
     const normalizedEmail = email.trim().toLowerCase();
     if (await User.exists({ email: normalizedEmail })) return res.status(409).json({ message: 'An account with this email already exists.' });
     const user = await User.create({
@@ -29,6 +32,7 @@ export async function register(req, res, next) {
       email: normalizedEmail,
       role: assignedRole,
       passwordHash: await bcrypt.hash(password, 12),
+      termsAcceptedAt: new Date(),
     });
     res.status(201).json(createSession(user));
   } catch (error) { next(error); }
@@ -53,7 +57,7 @@ export async function googleLogin(req, res, next) {
   try {
     const clientId = process.env.GOOGLE_CLIENT_ID;
     if (!clientId) return res.status(503).json({ message: 'Google sign-in is not configured yet. Set GOOGLE_CLIENT_ID in server/.env.' });
-    const { credential, role } = req.body;
+    const { credential, role, acceptTerms } = req.body;
     if (!credential) return res.status(400).json({ message: 'Google credential is required.' });
     const googleClient = new OAuth2Client(clientId);
     const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: clientId });
@@ -69,6 +73,7 @@ export async function googleLogin(req, res, next) {
         email: profile.email.toLowerCase(),
         googleId: profile.sub,
         role: assignedRole,
+        ...(acceptTerms === true ? { termsAcceptedAt: new Date() } : {}),
       });
     } else if (!user.googleId) {
       // Existing user: link their Google ID
@@ -92,8 +97,9 @@ export async function resetPassword(req, res, next) {
     if (!email?.trim() || !password) {
       return res.status(400).json({ message: 'Email and new password are required.' });
     }
-    if (password.length < 8) {
-      return res.status(400).json({ message: 'Password must be at least 8 characters.' });
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return res.status(400).json({ message: passwordError });
     }
     const normalizedEmail = email.trim().toLowerCase();
     const user = await User.findOne({ email: normalizedEmail });

@@ -1141,3 +1141,80 @@
         gap: 6px;
     }
 }
+
+/* --- Map / Near me controls (free OpenStreetMap + browser GPS) --- */
+.feed-view-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: -4px 0 4px;
+}
+
+.feed-view-toggle {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--fb-card-border);
+}
+
+.feed-view-toggle button,
+.feed-near-me-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    border-radius: 9999px;
+    padding: 7px 14px;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--fb-text-sub);
+    background: transparent;
+    transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.feed-view-toggle button:hover { color: #ffffff; }
+
+.feed-view-toggle button.active {
+    background: var(--fb-orange-subtle);
+    color: var(--fb-orange-bright);
+}
+
+.feed-near-me-btn {
+    border: 1px solid var(--fb-card-border);
+    background: rgba(255, 255, 255, 0.04);
+    padding: 8px 14px;
+}
+
+.feed-near-me-btn:hover:not(:disabled) { color: #ffffff; border-color: rgba(255, 255, 255, 0.22); }
+
+.feed-near-me-btn.active {
+    background: rgba(45, 212, 191, 0.14);
+    border-color: rgba(45, 212, 191, 0.5);
+    color: var(--fb-mint-spark);
+}
+
+.feed-view-toggle button:focus-visible,
+.feed-near-me-btn:focus-visible {
+    outline: 2px solid var(--fb-orange-bright);
+    outline-offset: 2px;
+}
+
+.feed-near-me-error {
+    font-size: 12px;
+    color: var(--fb-error-text);
+}
+
+.card-distance-pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--fb-mint-spark);
+    background: rgba(45, 212, 191, 0.12);
+    border: 1px solid rgba(45, 212, 191, 0.3);
+    border-radius: 9999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+}

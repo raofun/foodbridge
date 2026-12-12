@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useSearchParams, Link, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -24,14 +24,16 @@ import {
   CameraOff,
   ScanQrCode,
   X,
+  Navigation,
 } from 'lucide-react';
 import { apiRequest } from '../services/api.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import './PickupVerificationPage.css';
 
-/**
- * Extracts a 6-character alphanumeric pickup code from scanned QR text.
- * Robustly parses full verification URLs, URL query parameters, or raw codes.
- */
+// Map + Socket.IO code is only downloaded when the donor opens a live tracker.
+const LiveTrackingMap = lazy(() => import('../components/LiveTrackingMap.jsx'));
+
+
 function extractVerificationCode(scannedText) {
   if (!scannedText) return null;
   const trimmed = scannedText.trim();
@@ -71,6 +73,8 @@ export default function PickupVerificationPage() {
   const navigate = useNavigate();
 
   const activeListingId = listingId || id;
+  const { session } = useAuth();
+  const [trackingClaimId, setTrackingClaimId] = useState(null);
   const urlCode = searchParams.get('code') || '';
 
   const [codeArray, setCodeArray] = useState(() => {
@@ -318,6 +322,11 @@ export default function PickupVerificationPage() {
   // Active or verified listing
   const listing = successResult?.listing || listingData?.listing;
   const pendingClaims = listingData?.pendingClaims || [];
+  // Live tracking is limited to the listing's donor (enforced again on the server).
+  const isListingDonor = Boolean(
+    session?.user?.id &&
+    String(listingData?.listing?.donor?._id || listingData?.listing?.donor || '') === String(session.user.id)
+  );
   const completedClaims = listingData?.completedClaims || [];
 
   return (
@@ -840,6 +849,18 @@ export default function PickupVerificationPage() {
 
                     <div className="claim-card-footer">
                       <span className="claim-status-pill reserved">Awaiting Code</span>
+                      <div className="claim-footer-actions">
+                      {isListingDonor && (
+                        <button
+                          type="button"
+                          className={`btn-track-live ${trackingClaimId === claim._id ? 'active' : ''}`}
+                          aria-expanded={trackingClaimId === claim._id}
+                          onClick={() => setTrackingClaimId((cur) => (cur === claim._id ? null : claim._id))}
+                        >
+                          <Navigation size={12} />
+                          <span>{trackingClaimId === claim._id ? 'Hide map' : 'Track live'}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="btn-quick-verify"
@@ -852,7 +873,22 @@ export default function PickupVerificationPage() {
                       >
                         <span>Enter Code →</span>
                       </button>
+                      </div>
                     </div>
+
+                    {isListingDonor && trackingClaimId === claim._id && (
+                      <div className="claim-live-tracker">
+                        <Suspense fallback={<p className="claim-live-loading">Loading map…</p>}>
+                          <LiveTrackingMap
+                            claimId={claim._id}
+                            pickupCoords={listingData?.listing?.pickupCoords}
+                            pickupLabel={listingData?.listing?.pickupLocation || ''}
+                            mode="donor"
+                            travellerName={claim.recipientName || 'The receiver'}
+                          />
+                        </Suspense>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

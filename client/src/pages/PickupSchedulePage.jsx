@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -18,6 +18,9 @@ import DonorProfileSection from '../components/DonorProfileSection.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/api.js';
 import './PickupSchedulePage.css';
+
+// Map code (Leaflet) is loaded only when this page opens.
+const LocationPicker = lazy(() => import('../components/LocationPicker.jsx'));
 
 const AREA_SUGGESTIONS = [
   'Dhanmondi, Dhaka',
@@ -83,10 +86,42 @@ export default function PickupSchedulePage() {
     pickupClosesAt: '',
     accessNotes: '',
   });
+  const [pickupCoords, setPickupCoords] = useState(null);
+  const [addressSuggestion, setAddressSuggestion] = useState('');
+  const lastAutoFilledRef = useRef('');
+  const currentLocationRef = useRef('');
   const [loading, setLoading] = useState(true);
   const [listingLoaded, setListingLoaded] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  currentLocationRef.current = form.pickupLocation;
+
+  // Called with the street address of a dropped pin. Fills the address box when it is
+  // empty or still holds a previous pin's address; otherwise keeps the donor's own text
+  // and offers the pin's address as a suggestion.
+  const handlePinAddress = (label) => {
+    const current = currentLocationRef.current.trim();
+    if (!current || current === lastAutoFilledRef.current) {
+      lastAutoFilledRef.current = label;
+      setAddressSuggestion('');
+      set('pickupLocation', label);
+      return 'filled';
+    }
+    setAddressSuggestion(label);
+    return 'suggested';
+  };
+
+  const useSuggestedAddress = () => {
+    lastAutoFilledRef.current = addressSuggestion;
+    set('pickupLocation', addressSuggestion);
+    setAddressSuggestion('');
+  };
+
+  const handlePinChange = (coords) => {
+    setPickupCoords(coords);
+    if (!coords) setAddressSuggestion('');
+  };
 
   const set = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -110,6 +145,7 @@ export default function PickupSchedulePage() {
         }
 
         setListing(dbListing);
+        setPickupCoords(data.pickupCoords || null);
 
         const now = new Date();
         const existingOpens = dbListing.pickupOpensAt ? new Date(dbListing.pickupOpensAt) : null;
@@ -273,6 +309,8 @@ export default function PickupSchedulePage() {
           pickupLocation: finalLocation,
           pickupOpensAt: new Date(form.pickupOpensAt).toISOString(),
           pickupClosesAt: new Date(form.pickupClosesAt).toISOString(),
+          pickupLat: pickupCoords ? pickupCoords.lat : null,
+          pickupLng: pickupCoords ? pickupCoords.lng : null,
         }),
       });
       const successNotice = listing?.status === 'closed'
@@ -382,6 +420,33 @@ export default function PickupSchedulePage() {
                   ))}
                 </div>
               </div>
+
+              <Suspense fallback={<div className="fb-map fb-map-fallback" style={{ height: 260, marginTop: 12 }}>Loading map…</div>}>
+                <LocationPicker
+                  value={pickupCoords}
+                  onChange={handlePinChange}
+                  onAddressFound={handlePinAddress}
+                  addressQuery={form.pickupLocation}
+                  disabled={busy}
+                />
+              </Suspense>
+
+              {addressSuggestion && (
+                <div className="pin-address-suggestion" role="status">
+                  <MapPin size={14} />
+                  <span className="pin-address-text">
+                    Pinned address: <strong>{addressSuggestion}</strong>
+                  </span>
+                  <div className="pin-address-actions">
+                    <button type="button" className="location-chip-btn active" onClick={useSuggestedAddress} disabled={busy}>
+                      Use this address
+                    </button>
+                    <button type="button" className="location-chip-btn" onClick={() => setAddressSuggestion('')} disabled={busy}>
+                      Keep mine
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="form-group">

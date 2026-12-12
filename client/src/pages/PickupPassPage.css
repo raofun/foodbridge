@@ -840,3 +840,33 @@
     transform: translateY(0);
   }
 }
+
+/* Live pickup map card */
+.fb-pass-live-card {
+  padding: clamp(16px, 3vw, 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fb-pass-live-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fb-orange-bright, #ff7836);
+}
+
+.fb-pass-live-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 750;
+  color: #ffffff;
+}
+
+.fb-pass-live-loading {
+  margin: 0;
+  padding: 40px 0;
+  text-align: center;
+  color: var(--fb-text-sub, #94a3b8);
+  font-size: 13px;
+}

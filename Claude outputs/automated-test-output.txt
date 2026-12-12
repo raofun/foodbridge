@@ -1,0 +1,66 @@
+
+> foodbridge-server@0.1.0 test
+> node --test --test-reporter=spec tests/*.test.js
+
+▶ FR-01 User Registration
+  ✔ ATC-01: valid registration returns 201 and a JWT token (209.721917ms)
+  ✔ ATC-02: password shorter than 8 characters is rejected with 400 (0.162667ms)
+  ✔ ATC-03: duplicate email is rejected with 409 (0.082042ms)
+✔ FR-01 User Registration (210.361417ms)
+▶ FR-02 User Login
+  ✔ ATC-04: correct credentials return a valid JWT (3.292125ms)
+  ✔ ATC-05: wrong password is rejected with 401 (1.231333ms)
+  ✔ ATC-06: suspended account is blocked with 403 (1.066042ms)
+✔ FR-02 User Login (5.717875ms)
+▶ FR-07 Search & Filtering
+  ✔ ATC-07: "available" filter limits results to available listings (0.130583ms)
+  ✔ ATC-08: area alias and category filters are applied (0.129917ms)
+  ✔ ATC-09: keyword search matches food name, description and location (0.143333ms)
+✔ FR-07 Search & Filtering (0.514292ms)
+▶ FR-10 Pickup Verification & Confirmation
+  ✔ ATC-10: generated code is 6 characters from the safe alphabet (0.143209ms)
+  ✔ ATC-11: code encrypts and decrypts correctly; hash is stable (0.382208ms)
+  ✔ ATC-12: invalid code format is rejected with 400 (0.1165ms)
+  ✔ ATC-13: unknown code returns 404 (0.10925ms)
+  ✔ ATC-14: a user who is not the donor or a volunteer gets 403 (0.054333ms)
+  ✔ ATC-15: listing owner verifies a valid code; claim is completed and secrets wiped (0.117375ms)
+✔ FR-10 Pickup Verification & Confirmation (0.981916ms)
+▶ FR-11 Admin Management (access control)
+  ✔ ATC-16: non-admin user is denied admin routes with 403 (0.058333ms)
+  ✔ ATC-17: admin user is allowed through (0.027834ms)
+  ✔ ATC-18: suspended user token is blocked by requireAuth with 403 (0.265166ms)
+  ✔ ATC-19: request without a token is rejected with 401 (0.031208ms)
+✔ FR-11 Admin Management (access control) (0.422541ms)
+▶ FR-04 Food Information
+  ✔ ATC-20: receiver cannot save food information (403) (0.436ms)
+  ✔ ATC-21: missing preparation time or storage details is rejected (400) (0.166375ms)
+  ✔ ATC-22: valid food information is saved on the listing (0.216416ms)
+✔ FR-04 Food Information (1.242459ms)
+▶ FR-05 Food Listing & Creation
+  ✔ ATC-23: receiver cannot create a listing (403) (0.149625ms)
+  ✔ ATC-24: quantity below 1 is rejected (400) (0.104291ms)
+  ✔ ATC-25: valid listing is created as a draft (201) (0.118542ms)
+✔ FR-05 Food Listing & Creation (0.578667ms)
+▶ FR-06 Pickup Scheduling
+  ✔ ATC-26: scheduling before food information is blocked (409) (0.247625ms)
+  ✔ ATC-27: closing time before opening time is rejected (400) (0.164667ms)
+  ✔ ATC-28: valid schedule publishes the listing as available (0.197834ms)
+✔ FR-06 Pickup Scheduling (0.973583ms)
+▶ FR-08 My Listings (delete)
+  ✔ ATC-29: donor cannot delete another donor's listing (403) (0.155667ms)
+  ✔ ATC-30: owner deletes own listing successfully (0.087292ms)
+✔ FR-08 My Listings (delete) (0.297083ms)
+▶ FR-09 Food Claiming & Reservation
+  ✔ ATC-31: donor accounts cannot claim food (403) (0.200958ms)
+  ✔ ATC-32: claiming more portions than remain is rejected (400) (0.088875ms)
+  ✔ ATC-33: valid claim is reserved and listing stock is updated (201) (0.844083ms)
+  ✔ ATC-34: cancelling a reservation returns portions to the listing (0.181292ms)
+✔ FR-09 Food Claiming & Reservation (1.441625ms)
+ℹ tests 34
+ℹ suites 10
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1381.29575

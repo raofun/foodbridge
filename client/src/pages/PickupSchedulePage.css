@@ -695,3 +695,38 @@
   }
 }
 
+
+/* Address suggested from a dropped map pin */
+.pin-address-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(45, 212, 191, 0.07);
+  border: 1px solid rgba(45, 212, 191, 0.25);
+  color: var(--fb-text-sub, #94a3b8);
+  font-size: 12.5px;
+}
+
+.pin-address-suggestion > svg {
+  color: var(--fb-mint-spark, #2dd4bf);
+  flex-shrink: 0;
+}
+
+.pin-address-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.pin-address-text strong {
+  color: var(--fb-text-pure, #ffffff);
+  font-weight: 600;
+}
+
+.pin-address-actions {
+  display: flex;
+  gap: 6px;
+}

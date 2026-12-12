@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
+import { validatePassword } from '../utils/passwordPolicy.js';
 import Listing from '../models/Listing.js';
 import Claim from '../models/Claim.js';
 
@@ -108,8 +109,9 @@ export async function createAdmin(req, res, next) {
       return res.status(400).json({ message: 'Please provide a valid email address.' });
     }
 
-    if (password.length < 8) {
-      return res.status(400).json({ message: 'Password must be at least 8 characters long.' });
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return res.status(400).json({ message: passwordError });
     }
 
     const exists = await User.findOne({ email: normalizedEmail });

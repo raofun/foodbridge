@@ -1,11 +1,8 @@
 import { useMemo } from 'react';
 
-/**
- * Lightweight, zero-dependency QR Code Generator for React.
- * Encodes text/URLs into a crisp SVG QR matrix (QR Code Model 2, Version 1-10 Byte Mode).
- */
 
-// Reed-Solomon Galois Field (256) tables
+
+//  Field (256) tables
 const GF256_EXP = new Uint8Array(512);
 const GF256_LOG = new Uint8Array(256);
 (function initGF() {
@@ -67,8 +64,7 @@ function encodeData(text, info) {
   const bytes = new TextEncoder().encode(text);
   const data = [];
 
-  // Mode: Byte (0100)
-  // Character count: 8 bits for v1-9
+
   let bitBuffer = 0;
   let bitCount = 0;
 

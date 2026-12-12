@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import {
     Sparkles,
@@ -9,13 +9,21 @@ import {
     ArrowRight,
     RotateCw,
     AlertCircle,
-    HeartHandshake
+    HeartHandshake,
+    LayoutGrid,
+    Map as MapIcon,
+    Crosshair,
+    Loader2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/api.js';
 import FeedSearchFilter from '../components/FeedSearchFilter.jsx';
 import ClaimModal from '../components/ClaimModal.jsx';
+import { getCurrentPosition, formatDistance } from '../utils/geo.js';
 import './HomePage.css';
+
+// Map code (Leaflet) is only downloaded when someone opens the map view.
+const FoodMap = lazy(() => import('../components/FoodMap.jsx'));
 
 function formatPickupDeadline(deadlineValue, status, currentTime = new Date()) {
     const now = currentTime instanceof Date ? currentTime : new Date();
@@ -99,6 +107,26 @@ export default function HomePage() {
     const [filterLoading, setFilterLoading] = useState(false);
     const [filterError, setFilterError] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [viewMode, setViewMode] = useState('list'); // 'list' | 'map'
+    const [nearMe, setNearMe] = useState(null); // { lat, lng, accuracy } from browser GPS
+    const [nearMeBusy, setNearMeBusy] = useState(false);
+    const [nearMeError, setNearMeError] = useState('');
+
+    const toggleNearMe = async () => {
+        if (nearMe) {
+            setNearMe(null);
+            return;
+        }
+        setNearMeBusy(true);
+        setNearMeError('');
+        try {
+            setNearMe(await getCurrentPosition());
+        } catch (err) {
+            setNearMeError(err.message);
+        } finally {
+            setNearMeBusy(false);
+        }
+    };
 
     useEffect(() => {
         const timer = setInterval(() => {
@@ -144,8 +172,9 @@ export default function HomePage() {
             filters.area === 'all' &&
             filters.category === 'all' &&
             filters.availability === 'all' &&
-            filters.pickupTime === 'all';
-    }, [debouncedSearch, filters.area, filters.category, filters.availability, filters.pickupTime]);
+            filters.pickupTime === 'all' &&
+            !nearMe;
+    }, [debouncedSearch, filters.area, filters.category, filters.availability, filters.pickupTime, nearMe]);
 
     const fetchFeed = useCallback(async (signal) => {
         setFilterLoading(true);
@@ -157,6 +186,11 @@ export default function HomePage() {
             if (filters.category && filters.category !== 'all') params.set('category', filters.category);
             if (filters.availability && filters.availability !== 'all') params.set('availability', filters.availability);
             if (filters.pickupTime && filters.pickupTime !== 'all') params.set('pickupTime', filters.pickupTime);
+            if (nearMe) {
+                params.set('lat', nearMe.lat.toFixed(5));
+                params.set('lng', nearMe.lng.toFixed(5));
+                params.set('sort', 'nearest');
+            }
 
             const queryStr = params.toString();
             const endpoint = queryStr ? `/listings/feed?${queryStr}` : '/listings/feed';
@@ -169,7 +203,7 @@ export default function HomePage() {
         } finally {
             if (!signal?.aborted) setFilterLoading(false);
         }
-    }, [debouncedSearch, filters.area, filters.category, filters.availability, filters.pickupTime]);
+    }, [debouncedSearch, filters.area, filters.category, filters.availability, filters.pickupTime, nearMe]);
 
     useEffect(() => {
         if (isDefaultFilter) return;
@@ -224,6 +258,8 @@ export default function HomePage() {
     const activeCount = useMemo(() => {
         return feedListings.filter(isItemActive).length;
     }, [feedListings, isItemActive]);
+
+    const isItemClosed = useCallback((item) => !isItemActive(item) && item.status !== 'claimed', [isItemActive]);
 
     const totalCount = feedListings.length;
     const filteredListings = feedListings;
@@ -350,6 +386,40 @@ export default function HomePage() {
                 <p>Verified food donations ready for collection</p>
             </div>
 
+            <div className="feed-view-controls">
+                <div className="feed-view-toggle" role="group" aria-label="Feed view">
+                    <button
+                        type="button"
+                        className={viewMode === 'list' ? 'active' : ''}
+                        aria-pressed={viewMode === 'list'}
+                        onClick={() => setViewMode('list')}
+                    >
+                        <LayoutGrid size={14} />
+                        <span>List</span>
+                    </button>
+                    <button
+                        type="button"
+                        className={viewMode === 'map' ? 'active' : ''}
+                        aria-pressed={viewMode === 'map'}
+                        onClick={() => setViewMode('map')}
+                    >
+                        <MapIcon size={14} />
+                        <span>Map</span>
+                    </button>
+                </div>
+                <button
+                    type="button"
+                    className={`feed-near-me-btn ${nearMe ? 'active' : ''}`}
+                    onClick={toggleNearMe}
+                    disabled={nearMeBusy}
+                    aria-pressed={Boolean(nearMe)}
+                >
+                    {nearMeBusy ? <Loader2 size={14} className="spinning" /> : <Crosshair size={14} />}
+                    <span>{nearMe ? 'Sorted by distance · Clear' : 'Near me'}</span>
+                </button>
+                {nearMeError && <span className="feed-near-me-error" role="alert">{nearMeError}</span>}
+            </div>
+
             {loading && (
                 <div className="food-listings-grid">
                     {[1, 2, 3, 4, 5, 6].map((key) => (
@@ -377,7 +447,18 @@ export default function HomePage() {
                 </div>
             )}
 
-            {!loading && !error && (
+            {!loading && !error && viewMode === 'map' && filteredListings.length > 0 && (
+                <Suspense fallback={<div className="panel" style={{ padding: '40px 20px', textAlign: 'center' }}>Loading map…</div>}>
+                    <FoodMap
+                        listings={filteredListings}
+                        userCoords={nearMe}
+                        isClosed={isItemClosed}
+                        onOpenListing={openListing}
+                    />
+                </Suspense>
+            )}
+
+            {!loading && !error && viewMode === 'list' && (
                 <div className="food-listings-grid">
                     {filteredListings.map((item) => {
                         const deadline = item.pickupDeadline || item.pickupClosesAt;
@@ -433,6 +514,11 @@ export default function HomePage() {
                                                         <MapPin size={12} />
                                                         <span>{item.pickupLocation || item.donor?.location || 'Community Location'}</span>
                                                     </span>
+                                                    {item.distanceKm !== null && item.distanceKm !== undefined && (
+                                                        <span className="card-distance-pill">
+                                                            {formatDistance(item.distanceKm)} away
+                                                        </span>
+                                                    )}
                                                     {item.status !== 'closed' && (
                                                         <div className="card-stock-track" title={`${claimedQty} of ${totalQty} ${item.portionUnit} reserved (${remainingQty} left)`}>
                                                             <div
